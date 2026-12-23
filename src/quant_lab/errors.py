@@ -1,4 +1,4 @@
-"""Explicit error types for the Phase 1 data pipeline."""
+"""Explicit error types for the laboratory pipeline and backtest engine."""
 
 from __future__ import annotations
 
@@ -32,3 +32,11 @@ class StorageError(QuantLabError):
 
 class ValidationFailed(QuantLabError):
     """Raised when validation finds errors and fail-on-error is enabled."""
+
+
+class BacktestError(QuantLabError):
+    """Raised when a historical simulation cannot be completed safely."""
+
+
+class LookAheadError(BacktestError):
+    """Raised when a decision would use data that is not yet available."""

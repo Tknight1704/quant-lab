@@ -9,9 +9,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from quant_lab.bars import frame_to_bars
 from quant_lab.calendar import expected_daily_timestamp_utc, expected_sessions
 from quant_lab.config import LabConfig, load_config
-from quant_lab.models import BarsQuery, RawBar
+from quant_lab.models import Bar, BarsQuery, RawBar
+from quant_lab.normalize import normalize_bars
+from quant_lab.storage import write_duckdb_catalog, write_parquet
 
 
 NY = ZoneInfo("America/New_York")
@@ -91,6 +94,7 @@ def write_temp_config(tmp_path: Path, project_root: Path, **overrides: object) -
         "parquet_dir: data/parquet": f"parquet_dir: {(storage_root / 'parquet').as_posix()}",
         "duckdb_path: data/catalog.duckdb": f"duckdb_path: {(storage_root / 'catalog.duckdb').as_posix()}",
         "reports_dir: data/reports": f"reports_dir: {(storage_root / 'reports').as_posix()}",
+        "backtest_dir: data/backtests": f"backtest_dir: {(storage_root / 'backtests').as_posix()}",
         'start: "2024-01-02"': 'start: "2024-01-02"',
         'end: "2024-03-28"': 'end: "2024-01-12"',
         "    - SPY\n    - AAPL": "    - SPY",
@@ -110,3 +114,77 @@ def write_temp_config(tmp_path: Path, project_root: Path, **overrides: object) -
 def lab_config(tmp_path: Path, project_root: Path) -> LabConfig:
     config_path = write_temp_config(tmp_path, project_root)
     return load_config(config_path, project_root=project_root)
+
+
+def make_sim_bar(
+    symbol: str,
+    session: date,
+    *,
+    open_px: float,
+    high_px: float,
+    low_px: float,
+    close_px: float,
+    volume: float = 1_000_000.0,
+) -> Bar:
+    timestamp = expected_daily_timestamp_utc(session, "America/New_York")
+    return Bar(
+        symbol=symbol,
+        timestamp_utc=timestamp,
+        session_date=session,
+        open=open_px,
+        high=high_px,
+        low=low_px,
+        close=close_px,
+        volume=volume,
+        timeframe="1Day",
+        feed="iex",
+        adjustment="raw",
+        source="alpaca",
+        trade_count=10_000.0,
+        vwap=(open_px + close_px) / 2.0,
+    )
+
+
+def store_raw_bars(config: LabConfig, bars: list[RawBar]) -> None:
+    frame = normalize_bars(
+        bars,
+        timeframe=config.timeframe,
+        feed=config.feed,
+        adjustment=config.adjustment,
+        source=config.source,
+        market_timezone=config.market_timezone,
+    )
+    write_parquet(frame, config.parquet_dir)
+    write_duckdb_catalog(
+        duckdb_path=config.duckdb_path,
+        parquet_dir=config.parquet_dir,
+        frame=frame,
+        ingest_meta={
+            "source": config.source,
+            "feed": config.feed,
+            "adjustment": config.adjustment,
+            "timeframe": config.timeframe,
+            "symbols": list(config.symbols),
+            "start": config.start.isoformat(),
+            "end": config.end.isoformat(),
+            "notes": "fixture bars for backtest tests",
+        },
+    )
+
+
+def normalized_fixture_bars(config: LabConfig, bars: list[RawBar]) -> tuple[Bar, ...]:
+    frame = normalize_bars(
+        bars,
+        timeframe=config.timeframe,
+        feed=config.feed,
+        adjustment=config.adjustment,
+        source=config.source,
+        market_timezone=config.market_timezone,
+    )
+    return frame_to_bars(
+        frame,
+        symbols=config.symbols,
+        timeframe=config.timeframe,
+        start=config.start,
+        end=config.end,
+    )

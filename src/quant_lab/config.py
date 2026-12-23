@@ -18,6 +18,10 @@ SUPPORTED_FEEDS = frozenset({"iex", "sip"})
 SUPPORTED_ADJUSTMENTS = frozenset({"raw", "split", "dividend", "all"})
 SUPPORTED_SESSIONS = frozenset({"regular"})
 SUPPORTED_MISSING_POLICIES = frozenset({"error", "warning"})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2})
+SUPPORTED_BACKTEST_STORES = frozenset({"duckdb", "parquet"})
+SUPPORTED_FILL_POLICIES = frozenset({"next_open"})
+SUPPORTED_FIXTURE_RULES = frozenset({"hold_cash", "buy_and_hold_first_symbol"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +47,15 @@ class LabConfig:
     fail_on_error: bool
     missing_bars: str
     require_utc_timestamps: bool
+    lab_phase: int
+    backtest_store: str
+    initial_cash: float
+    fill_policy: str
+    commission_bps: float
+    slippage_bps: float
+    integer_shares: bool
+    fixture_rule: str
+    backtest_dir: Path
     config_path: Path
     project_root: Path
 
@@ -104,8 +117,8 @@ def load_config(path: Path | str | None = None, *, project_root: Path | None = N
     validation = _require_mapping(data.get("validation", {}), "validation")
 
     schema_version = data.get("schema_version")
-    if schema_version != 1:
-        raise ConfigError("config schema_version must be 1 for Phase 1.")
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        raise ConfigError("config schema_version must be 1 or 2.")
 
     source = str(market.get("source", "")).strip().lower()
     if source != "alpaca":
@@ -152,10 +165,49 @@ def load_config(path: Path | str | None = None, *, project_root: Path | None = N
     if missing_bars not in SUPPORTED_MISSING_POLICIES:
         raise ConfigError("validation.missing_bars must be 'error' or 'warning'.")
 
-    _ = lab  # reserved for later phases; kept version-controlled
+    lab_phase_raw = lab.get("phase", 1 if schema_version == 1 else 2)
+    try:
+        lab_phase = int(lab_phase_raw)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError("lab.phase must be an integer.") from exc
+
+    backtest = _require_mapping(data.get("backtest", {}), "backtest")
+    backtest_store = str(backtest.get("store", "duckdb")).strip().lower()
+    if backtest_store not in SUPPORTED_BACKTEST_STORES:
+        raise ConfigError("backtest.store must be 'duckdb' or 'parquet'.")
+
+    try:
+        initial_cash = float(backtest.get("initial_cash", 100_000.0))
+    except (TypeError, ValueError) as exc:
+        raise ConfigError("backtest.initial_cash must be a number.") from exc
+    if initial_cash <= 0:
+        raise ConfigError("backtest.initial_cash must be positive.")
+
+    fill_policy = str(backtest.get("fill", "next_open")).strip().lower()
+    if fill_policy not in SUPPORTED_FILL_POLICIES:
+        raise ConfigError("backtest.fill must be next_open.")
+
+    try:
+        commission_bps = float(backtest.get("commission_bps", 0.0))
+        slippage_bps = float(backtest.get("slippage_bps", 0.0))
+    except (TypeError, ValueError) as exc:
+        raise ConfigError("backtest commission_bps and slippage_bps must be numbers.") from exc
+    if commission_bps < 0 or slippage_bps < 0:
+        raise ConfigError("backtest commission_bps and slippage_bps must be non-negative.")
+
+    integer_shares = bool(backtest.get("integer_shares", True))
+    fixture_rule = str(backtest.get("fixture_rule", "buy_and_hold_first_symbol")).strip().lower()
+    if fixture_rule not in SUPPORTED_FIXTURE_RULES:
+        raise ConfigError(
+            "backtest.fixture_rule must be a mechanical fixture: "
+            + ", ".join(sorted(SUPPORTED_FIXTURE_RULES))
+            + "."
+        )
+
+    backtest_dir_raw = storage.get("backtest_dir", "data/backtests")
 
     return LabConfig(
-        schema_version=1,
+        schema_version=int(schema_version),
         source=source,
         feed=feed,
         adjustment=adjustment,
@@ -176,6 +228,15 @@ def load_config(path: Path | str | None = None, *, project_root: Path | None = N
         fail_on_error=bool(validation.get("fail_on_error", True)),
         missing_bars=missing_bars,
         require_utc_timestamps=bool(validation.get("require_utc_timestamps", True)),
+        lab_phase=lab_phase,
+        backtest_store=backtest_store,
+        initial_cash=initial_cash,
+        fill_policy=fill_policy,
+        commission_bps=commission_bps,
+        slippage_bps=slippage_bps,
+        integer_shares=integer_shares,
+        fixture_rule=fixture_rule,
+        backtest_dir=_as_path(root, backtest_dir_raw, "storage.backtest_dir"),
         config_path=config_path,
         project_root=root,
     )

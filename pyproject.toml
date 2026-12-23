@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quant-lab"
-version = "0.1.0"
-description = "Educational quantitative research laboratory: Phase 1 historical market data ingestion, storage, and validation."
+version = "0.2.0"
+description = "Educational quantitative research laboratory: historical market data and a reproducible long-only backtest engine."
 readme = "README.md"
 requires-python = ">=3.13"
 authors = [{ name = "Tknight1704" }]

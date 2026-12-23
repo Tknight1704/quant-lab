@@ -1,9 +1,9 @@
-# Version-controlled Phase 1 configuration.
+# Version-controlled laboratory configuration.
 # Credentials are never stored here. Load them from environment variables only.
-schema_version: 1
+schema_version: 2
 lab:
   name: quant-lab
-  phase: 1
+  phase: 2
   purpose: educational-research
 
 data:
@@ -32,6 +32,18 @@ storage:
   parquet_dir: data/parquet
   duckdb_path: data/catalog.duckdb
   reports_dir: data/reports
+  backtest_dir: data/backtests
+
+# Phase 2 historical simulation. Long-only cash account. No brokerage orders.
+# fixture_rule is a mechanical test rule, not a researched strategy.
+backtest:
+  store: duckdb
+  initial_cash: 100000.0
+  fill: next_open
+  commission_bps: 0.0
+  slippage_bps: 0.0
+  integer_shares: true
+  fixture_rule: buy_and_hold_first_symbol
 
 logging:
   level: INFO
