@@ -1,0 +1,43 @@
+# Version-controlled Phase 1 configuration.
+# Credentials are never stored here. Load them from environment variables only.
+schema_version: 1
+lab:
+  name: quant-lab
+  phase: 1
+  purpose: educational-research
+
+data:
+  source: alpaca
+  # Paper/data API keys commonly have IEX historical coverage.
+  # SIP requires an eligible market-data subscription.
+  feed: iex
+  # raw | split | dividend | all
+  # Default is unadjusted prices. See docs/data-assumptions.md.
+  adjustment: raw
+  timeframe: 1Day
+  symbols:
+    - SPY
+    - AAPL
+  start: "2024-01-02"
+  end: "2024-03-28"
+  market_timezone: America/New_York
+  exchange: XNYS
+  # regular = NYSE cash session. Daily bars are aligned to midnight ET.
+  session: regular
+  # Optional point-in-time symbol mapping date (YYYY-MM-DD). Null uses Alpaca default.
+  asof: null
+
+storage:
+  root: data
+  parquet_dir: data/parquet
+  duckdb_path: data/catalog.duckdb
+  reports_dir: data/reports
+
+logging:
+  level: INFO
+  json: true
+
+validation:
+  fail_on_error: true
+  missing_bars: error
+  require_utc_timestamps: true

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quant-lab"
+version = "0.1.0"
+description = "Educational quantitative research laboratory: Phase 1 historical market data ingestion, storage, and validation."
+readme = "README.md"
+requires-python = ">=3.13"
+authors = [{ name = "Tknight1704" }]
+dependencies = [
+    "alpaca-py>=0.33.0",
+    "duckdb>=1.1.0",
+    "exchange-calendars>=4.5.0",
+    "pandas>=2.2.0",
+    "pyarrow>=18.0.0",
+    "python-dotenv>=1.0.0",
+    "PyYAML>=6.0.0",
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+quant-lab = "quant_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+quant_lab = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
