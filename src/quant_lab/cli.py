@@ -1,4 +1,4 @@
-"""Command-line interface for Phase 1 ingestion and validation."""
+"""Command-line interface for ingestion, validation, and historical simulation."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from quant_lab.backtest import result_to_dict, run_backtest
 from quant_lab.config import load_config
 from quant_lab.errors import QuantLabError, ValidationFailed
 from quant_lab.logging_setup import setup_logging
@@ -18,8 +19,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quant-lab",
         description=(
-            "Phase 1: ingest historical Alpaca bars, store Parquet/DuckDB, "
-            "and validate. Educational research only. No order submission."
+            "Ingest historical Alpaca bars, store Parquet/DuckDB, validate, "
+            "and run a long-only historical simulation. Educational research "
+            "only. No order submission."
         ),
     )
     parser.add_argument(
@@ -45,6 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate bars already stored in DuckDB.",
     )
     sub.add_parser("run", parents=[shared], help="Ingest, store, and validate.")
+    sub.add_parser(
+        "backtest",
+        parents=[shared],
+        help=(
+            "Run a chronological long-only simulation from stored bars. "
+            "Uses a mechanical fixture rule, not a researched strategy."
+        ),
+    )
     return parser
 
 
@@ -61,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "validate":
             report = validate_stored(config)
             print(json.dumps({"status": "validated", **report_to_dict(report)}, indent=2))
+            return 0
+        if args.command == "backtest":
+            result = run_backtest(config)
+            print(json.dumps(result_to_dict(result), indent=2))
             return 0
         summary, report = run_pipeline(config)
         print(
